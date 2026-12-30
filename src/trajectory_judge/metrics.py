@@ -98,7 +98,11 @@ def reliability_curve(
     out: list[tuple[float, float, int]] = []
     for index in range(bins):
         low, high = index / bins, (index + 1) / bins
-        members = [(c, ok) for c, ok in zip(confidences, correct, strict=True) if low < c <= high]
+        members = [
+            (c, ok)
+            for c, ok in zip(confidences, correct, strict=True)
+            if (low < c <= high) or (index == 0 and c == 0.0)
+        ]
         if not members:
             continue
         out.append(

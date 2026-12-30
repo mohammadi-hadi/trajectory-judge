@@ -171,3 +171,36 @@ def test_brier_matches_hand_calculation() -> None:
 
 def test_scoring_an_empty_run_does_not_explode() -> None:
     assert score("j", [], []).n == 0
+
+
+@pytest.mark.parametrize(
+    ("confidences", "correct", "bins", "expected"),
+    [
+        ([0.0], [True], 10, [(0.0, 1.0, 1)]),
+        ([0.0, 0.0], [False, True], 10, [(0.0, 0.5, 2)]),
+        (
+            [0.0, 0.1, 0.8, 1.0],
+            [True, False, True, False],
+            10,
+            [(0.05, 0.5, 2), (0.8, 1.0, 1), (1.0, 0.0, 1)],
+        ),
+        ([0.0, 0.5, 1.0], [False, True, True], 2, [(0.25, 0.5, 2), (1.0, 1.0, 1)]),
+        ([], [], 10, []),
+    ],
+)
+def test_reliability_curve_includes_zero_confidence(
+    confidences: list[float],
+    correct: list[bool],
+    bins: int,
+    expected: list[tuple[float, float, int]],
+) -> None:
+    curve = reliability_curve(confidences, correct, bins)
+    assert len(curve) == len(expected)
+    for observed, expected_row in zip(curve, expected, strict=True):
+        assert observed == pytest.approx(expected_row)
+    assert sum(count for _, _, count in curve) == len(confidences)
+    if confidences:
+        curve_ece = sum(
+            count * abs(accuracy - confidence) for confidence, accuracy, count in curve
+        ) / len(confidences)
+        assert curve_ece == pytest.approx(expected_calibration_error(confidences, correct, bins))
